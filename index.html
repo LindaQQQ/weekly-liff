@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>每週行程・早餐菜單</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+:root{
+  --bg:#F4F6F2; --card:#FFFFFF; --ink:#22302B; --muted:#7C8A82;
+  --green:#1F7A54; --green-soft:#E3F0E9; --yolk:#F0B429; --yolk-soft:#FBF0D5;
+  --line:#E4E9E4; --danger:#C0554A; --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);font-size:15px;padding-bottom:96px}
+header{padding:20px 18px 12px}
+header h1{font-size:20px;font-weight:700;letter-spacing:.02em}
+header p{font-size:12px;color:var(--muted);margin-top:2px}
+.tabs{display:flex;gap:8px;padding:0 18px 14px;position:sticky;top:0;background:var(--bg);z-index:10;padding-top:8px}
+.tab{flex:1;text-align:center;padding:9px 0;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500;color:var(--muted);cursor:pointer;transition:all .15s}
+.tab.active{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+.tab.active.yolk{background:var(--yolk);border-color:var(--yolk);color:#4a3800}
+section{display:none;padding:0 18px}
+section.show{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+/* 進公司日 */
+.dayrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
+.dayrow:last-child{border-bottom:none}
+.daypill{width:44px;text-align:center;padding:6px 0;border-radius:10px;background:var(--bg);font-weight:700;font-size:13px;color:var(--muted);cursor:pointer;user-select:none;border:1px solid transparent;transition:all .15s}
+.daypill.on{background:var(--green-soft);color:var(--green);border-color:var(--green)}
+.dayrow input[type=time]{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px;background:var(--bg);color:var(--ink)}
+.dayrow input[type=time]:disabled{opacity:.35}
+/* 家庭活動 */
+.event{display:grid;grid-template-columns:1fr 84px 28px;gap:8px;margin-bottom:8px;align-items:center}
+.event .row2{grid-column:1/4;display:grid;grid-template-columns:1fr 28px;gap:8px}
+.event input{border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:14px;background:var(--bg);width:100%}
+.del{background:none;border:none;color:var(--danger);font-size:18px;cursor:pointer;line-height:1}
+.addbtn{width:100%;padding:10px;border-radius:10px;border:1.5px dashed var(--green);background:var(--green-soft);color:var(--green);font-weight:700;font-size:14px;cursor:pointer;margin-top:4px}
+/* 早餐 */
+.bkrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.bkrow:last-child{border-bottom:none}
+.bkday{width:44px;text-align:center;padding:6px 0;border-radius:10px;background:var(--yolk-soft);color:#8a6a00;font-weight:700;font-size:13px}
+.bkrow input{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{padding:5px 12px;border-radius:999px;background:var(--yolk-soft);border:1px solid #EBD9A0;font-size:13px;color:#6b5200;cursor:pointer}
+/* 發送 */
+.pushrow{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.pushrow select{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:var(--bg)}
+.bigbtn{width:100%;padding:13px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;margin-top:10px}
+.bigbtn.green{background:var(--green);color:#fff}
+.bigbtn.yolk{background:var(--yolk);color:#4a3800}
+.bigbtn:disabled{opacity:.5}
+/* 底部儲存列 */
+.savebar{position:fixed;bottom:0;left:0;right:0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.savebar button{width:100%;padding:14px;border-radius:14px;border:none;background:var(--ink);color:#fff;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(34,48,43,.25)}
+/* 連線設定 */
+.gear{position:absolute;top:20px;right:18px;background:none;border:none;font-size:20px;cursor:pointer}
+.cfg input{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:14px;background:var(--bg);margin-bottom:8px}
+.cfg label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>每週行程・早餐菜單</h1>
+  <p id="who">設定後由 LINE Bot 每週推播</p>
+  <button class="gear" onclick="toggleCfg()">⚙️</button>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="sched" onclick="switchTab('sched')">📅 行程</div>
+  <div class="tab" data-tab="bk" onclick="switchTab('bk')">🍳 早餐</div>
+  <div class="tab" data-tab="push" onclick="switchTab('push')">📤 發送</div>
+</div>
+
+<!-- 行程 -->
+<section id="sec-sched" class="show">
+  <div class="card">
+    <h2>🏢 每週進公司時間</h2>
+    <div id="officeDays"></div>
+    <p class="hint">點日期切換要不要進公司,右側設定到公司時間。</p>
+  </div>
+  <div class="card">
+    <h2>👨‍👩‍👧 家庭活動提醒</h2>
+    <div id="events"></div>
+    <button class="addbtn" onclick="addEvent()">＋ 新增活動</button>
+    <p class="hint">每週推播會列出未來 7 天內的活動,過期活動會自動清除。</p>
+  </div>
+</section>
+
+<!-- 早餐 -->
+<section id="sec-bk">
+  <div class="card">
+    <h2>🍳 每天早餐菜單</h2>
+    <div id="bkRows"></div>
+    <datalist id="bkHistory"></datalist>
+    <p class="hint">自由輸入,存過的品項會出現在輸入建議和下方快選。</p>
+    <div class="chips" id="bkChips"></div>
+  </div>
+</section>
+
+<!-- 發送 -->
+<section id="sec-push">
+  <div class="card">
+    <h2>⏰ 每週固定推播時間</h2>
+    <div class="pushrow">
+      <select id="pushDay"></select>
+      <select id="pushHour"></select>
+    </div>
+    <p class="hint">到了設定時間,Bot 會自動推播「本週行程 + 一週早餐菜單」。</p>
+  </div>
+  <div class="card">
+    <h2>📤 立即發送</h2>
+    <button class="bigbtn green" onclick="dispatch('send_weekly', this)">發送本週行程到 LINE</button>
+    <button class="bigbtn yolk" onclick="dispatch('send_menu', this)">發送一週菜單到 LINE</button>
+    <p class="hint">按下後約 20–40 秒收到訊息(GitHub Actions 啟動需要一點時間)。</p>
+  </div>
+</section>
+
+<!-- 連線設定 -->
+<section id="sec-cfg">
+  <div class="card cfg">
+    <h2>🔗 連線設定(只需填一次)</h2>
+    <label>GitHub Repo(owner/repo)</label>
+    <input id="cfgRepo" placeholder="例:myname/line-weekly-bot">
+    <label>GitHub Fine-grained Token(只授權此 repo 的 Contents 讀寫)</label>
+    <input id="cfgToken" type="password" placeholder="github_pat_...">
+    <button class="bigbtn green" onclick="saveCfg()">儲存連線設定並載入</button>
+    <p class="hint">Token 只儲存在你手機的瀏覽器裡,不會上傳到任何地方。你的 LINE userId:<span id="myUid">-</span></p>
+  </div>
+</section>
+
+<div class="savebar"><button onclick="saveAll(this)">💾 儲存所有設定</button></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const LIFF_ID = "REPLACE_WITH_YOUR_LIFF_ID"; // 例如 "2001234567-AbCdEfGh"
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const DAYZH = {Mon:"週一",Tue:"週二",Wed:"週三",Thu:"週四",Fri:"週五",Sat:"週六",Sun:"週日"};
+let settings = null, fileSha = null, myUserId = null;
+
+const cfg = {
+  get repo(){ return localStorage.getItem("gh_repo")||"" },
+  get token(){ return localStorage.getItem("gh_token")||"" },
+};
+
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
+function switchTab(id){
+  document.querySelectorAll(".tab").forEach(t=>{
+    const on = t.dataset.tab===id;
+    t.classList.toggle("active",on);
+    t.classList.toggle("yolk",on&&id==="bk");
+  });
+  ["sched","bk","push","cfg"].forEach(s=>document.getElementById("sec-"+s)?.classList.toggle("show",s===id));
+}
+function toggleCfg(){ switchTab("cfg"); document.getElementById("cfgRepo").value=cfg.repo; document.getElementById("cfgToken").value=cfg.token; }
+function saveCfg(){
+  localStorage.setItem("gh_repo",document.getElementById("cfgRepo").value.trim());
+  localStorage.setItem("gh_token",document.getElementById("cfgToken").value.trim());
+  loadSettings().then(()=>{ switchTab("sched"); toast("已連線並載入設定 ✅"); }).catch(e=>toast("載入失敗:"+e.message));
+}
+
+/* ---------- GitHub API ---------- */
+const api = (path, opt={}) => fetch(`https://api.github.com/repos/${cfg.repo}${path}`,{
+  ...opt, headers:{ "Authorization":`Bearer ${cfg.token}`, "Accept":"application/vnd.github+json", ...(opt.headers||{}) }
+});
+const b64encode = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const b64decode = s => new TextDecoder().decode(Uint8Array.from(atob(s), c=>c.charCodeAt(0)));
+
+async function loadSettings(){
+  if(!cfg.repo || !cfg.token) throw new Error("尚未填寫連線設定");
+  const r = await api(`/contents/settings.json`);
+  if(r.status===404){ settings = defaultSettings(); fileSha = null; }
+  else if(!r.ok) throw new Error("GitHub "+r.status);
+  else { const j = await r.json(); fileSha = j.sha; settings = JSON.parse(b64decode(j.content.replace(/\n/g,""))); }
+  render();
+}
+function defaultSettings(){
+  return { office:{}, family_events:[], breakfast:{}, breakfast_history:[],
+           weekly_push:{day:"Sun",hour:20}, push_to: myUserId?[myUserId]:[] };
+}
+async function saveAll(btn){
+  if(!settings) { toast("請先完成連線設定"); toggleCfg(); return; }
+  collect();
+  btn.disabled = true; btn.textContent = "儲存中…";
+  try{
+    const body = { message:"更新每週設定", content:b64encode(JSON.stringify(settings,null,2)) };
+    if(fileSha) body.sha = fileSha;
+    const r = await api(`/contents/settings.json`,{method:"PUT",body:JSON.stringify(body)});
+    if(!r.ok) throw new Error("GitHub "+r.status);
+    fileSha = (await r.json()).content.sha;
+    render();
+    toast("設定已儲存 ✅");
+  }catch(e){ toast("儲存失敗:"+e.message); }
+  btn.disabled = false; btn.textContent = "💾 儲存所有設定";
+}
+async function dispatch(type, btn){
+  if(!cfg.repo || !cfg.token){ toast("請先完成連線設定"); toggleCfg(); return; }
+  btn.disabled = true;
+  try{
+    const r = await api(`/dispatches`,{method:"POST",body:JSON.stringify({event_type:type})});
+    if(r.status!==204) throw new Error("GitHub "+r.status);
+    toast("已觸發發送,請稍候查看 LINE 📬");
+  }catch(e){ toast("觸發失敗:"+e.message); }
+  setTimeout(()=>btn.disabled=false, 3000);
+}
+
+/* ---------- 畫面 ---------- */
+function render(){
+  // 進公司
+  const od = document.getElementById("officeDays"); od.innerHTML = "";
+  DAYS.forEach(d=>{
+    const on = d in settings.office;
+    od.insertAdjacentHTML("beforeend",
+      `<div class="dayrow">
+         <div class="daypill ${on?"on":""}" data-d="${d}" onclick="toggleDay('${d}',this)">${DAYZH[d]}</div>
+         <input type="time" id="ot-${d}" value="${settings.office[d]||"09:30"}" ${on?"":"disabled"}>
+       </div>`);
+  });
+  // 活動
+  const ev = document.getElementById("events"); ev.innerHTML = "";
+  settings.family_events.forEach((e,i)=>ev.insertAdjacentHTML("beforeend",eventHTML(e,i)));
+  // 早餐
+  const bk = document.getElementById("bkRows"); bk.innerHTML = "";
+  DAYS.forEach(d=>bk.insertAdjacentHTML("beforeend",
+    `<div class="bkrow"><div class="bkday">${DAYZH[d]}</div>
+     <input list="bkHistory" id="bk-${d}" value="${settings.breakfast[d]||""}" placeholder="例:蛋餅＋豆漿"></div>`));
+  const dl = document.getElementById("bkHistory"); dl.innerHTML = "";
+  const chips = document.getElementById("bkChips"); chips.innerHTML = "";
+  (settings.breakfast_history||[]).forEach(item=>{
+    dl.insertAdjacentHTML("beforeend",`<option value="${item}">`);
+    chips.insertAdjacentHTML("beforeend",`<span class="chip" onclick="fillFocused('${item.replace(/'/g,"\\'")}')">${item}</span>`);
+  });
+  // 推播時間
+  const pd = document.getElementById("pushDay"); pd.innerHTML = DAYS.map(d=>`<option value="${d}" ${settings.weekly_push.day===d?"selected":""}>${DAYZH[d]}</option>`).join("");
+  const ph = document.getElementById("pushHour"); ph.innerHTML = Array.from({length:17},(_,i)=>i+6).map(h=>`<option value="${h}" ${settings.weekly_push.hour===h?"selected":""}>${String(h).padStart(2,"0")}:00</option>`).join("");
+}
+function eventHTML(e,i){
+  return `<div class="event" data-i="${i}">
+    <input type="date" value="${e.date||""}">
+    <input type="time" value="${e.time||""}">
+    <button class="del" onclick="delEvent(${i})">✕</button>
+    <div class="row2"><input type="text" placeholder="活動名稱,例:鶯歌陶瓷博物館" value="${e.title||""}"><span></span></div>
+  </div>`;
+}
+function toggleDay(d,el){
+  const inp = document.getElementById("ot-"+d);
+  if(el.classList.toggle("on")){ inp.disabled=false; }
+  else { inp.disabled=true; }
+}
+function addEvent(){ collect(); settings.family_events.push({date:"",time:"",title:""}); render(); switchTab("sched"); }
+function delEvent(i){ collect(); settings.family_events.splice(i,1); render(); }
+let lastBkFocus = null;
+document.addEventListener("focusin",e=>{ if(e.target.id?.startsWith("bk-")) lastBkFocus = e.target; });
+function fillFocused(v){ if(lastBkFocus) lastBkFocus.value = v; else toast("先點一個早餐欄位再選"); }
+
+function collect(){
+  settings.office = {};
+  document.querySelectorAll(".daypill.on").forEach(p=>{
+    settings.office[p.dataset.d] = document.getElementById("ot-"+p.dataset.d).value || "09:30";
+  });
+  settings.family_events = [...document.querySelectorAll(".event")].map(el=>{
+    const [date,time] = el.querySelectorAll("input");
+    return { date:date.value, time:time.value, title:el.querySelector(".row2 input").value.trim() };
+  }).filter(e=>e.title);
+  const hist = new Set(settings.breakfast_history||[]);
+  settings.breakfast = {};
+  DAYS.forEach(d=>{
+    const v = document.getElementById("bk-"+d).value.trim();
+    if(v){ settings.breakfast[d]=v; hist.add(v); }
+  });
+  settings.breakfast_history = [...hist].slice(-40); // 最多保留 40 筆歷史
+  settings.weekly_push = { day:document.getElementById("pushDay").value, hour:+document.getElementById("pushHour").value };
+  if(myUserId && !(settings.push_to||[]).includes(myUserId)) settings.push_to = [...(settings.push_to||[]), myUserId];
+}
+
+/* ---------- 啟動 ---------- */
+(async ()=>{
+  try{
+    if(LIFF_ID && !LIFF_ID.startsWith("REPLACE")){
+      await liff.init({ liffId: LIFF_ID });
+      if(!liff.isLoggedIn()) liff.login();
+      const p = await liff.getProfile();
+      myUserId = p.userId;
+      document.getElementById("who").textContent = `Hi ${p.displayName},設定後由 LINE Bot 每週推播`;
+      document.getElementById("myUid").textContent = myUserId;
+    }
+  }catch(e){ console.warn("LIFF init skipped:", e); }
+  if(cfg.repo && cfg.token){
+    try{ await loadSettings(); }catch(e){ toast("載入設定失敗,請檢查連線設定"); toggleCfg(); }
+  } else {
+    settings = defaultSettings(); render(); toggleCfg();
+  }
+  const tab = new URLSearchParams(location.search).get("tab");
+  if(tab && ["sched","bk","push"].includes(tab) && cfg.repo) switchTab(tab);
+})();
+</script>
+</body>
+</html>
